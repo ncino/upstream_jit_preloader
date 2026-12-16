@@ -36,6 +36,15 @@ RSpec.describe "Aggregate caller conditions" do
     expect(ContactBook.find(books.first.id).companies_count(conditions)).to eq(1)
   end
 
+  it "intersects caller filters with owner and STI constraints" do
+    owners = ConditionsContactBook.order(:id).jit_preload.to_a
+    { "type" => "Employee", "contact_book_id" => books.last.id }.each do |column, value|
+      conditions = { "contacts" => { column => value } }
+      expect(books.first.companies_count(conditions)).to eq(0)
+      expect(owners.map { |owner| owner.companies_count(conditions) }).to eq([0, 0, 0])
+    end
+  end
+
   it "preserves the caller filters when aggregating in slices" do
     owners = ConditionsContactBook.order(:id).jit_preload.to_a
     conditions = { "contacts" => { "name" => "Match" } }

@@ -101,8 +101,6 @@ module JitPreloadExtension
           key = "#{method_name}|#{conditions.sort.hash}"
           return jit_preload_aggregates[key] if jit_preload_aggregates.key?(key)
           if jit_preloader
-            # Add association constraints without changing the caller's filters or cache key.
-            conditions = conditions.dup
             reflection = association(assoc).reflection
             primary_ids = jit_preloader.records.collect{|r| r[reflection.active_record_primary_key] }
             max_ids_per_query = max_ids_per_query || JitPreloader.max_ids_per_query
@@ -136,19 +134,21 @@ module JitPreloadExtension
             table_reference ||= association_scope.references_values.first if has_type_column
             table_reference ||= aggregate_association.table_name
 
+            # Caller filters can target the same columns as the association constraints.
+            association_scope = association_scope.where(conditions)
             if is_child_sti_model
-              conditions = conditions.deep_merge(table_reference => { aggregate_association.klass.inheritance_column => aggregate_association.klass.sti_name })
+              association_scope = association_scope.where(table_reference => { aggregate_association.klass.inheritance_column => aggregate_association.klass.sti_name })
             end
 
             if reflection.type.present?
-              conditions[reflection.type] = self.class.name
+              association_scope = association_scope.where(reflection.type => self.class.name)
             end
             group_by = "#{table_reference}.#{aggregate_association.foreign_key}"
 
             preloaded_data = {}
             slices.each do |slice|
               data = Hash[association_scope
-                            .where(conditions.deep_merge(table_reference => { aggregate_association.foreign_key => slice }))
+                            .where(table_reference => { aggregate_association.foreign_key => slice })
                             .group(group_by)
                             .send(aggregate, field)
               ]
