@@ -13,7 +13,8 @@ permissions:
 jobs:
   test:
     name: ActiveRecord ${{ matrix.activerecord }} / Ruby 3.1.6
-    runs-on: ubuntu-latest
+    # Ubuntu 26.04 only provides Ruby 3.1.7 for this series.
+    runs-on: ubuntu-24.04
     timeout-minutes: 10
     strategy:
       fail-fast: false
